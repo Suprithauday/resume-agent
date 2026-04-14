@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Resume Agent</title>
+<script src="https://res.cdn.office.net/teams-js/2.22.0/js/MicrosoftTeams.min.js"></script>
+<script src="https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F4F4F6;--surface:#FFF;--surface2:#F0F0F4;
+  --border:rgba(0,0,0,.09);--border-md:rgba(0,0,0,.15);
+  --text:#1A1A2E;--muted:#6B6B80;--hint:#A0A0B0;
+  --accent:#4F46E5;--accent-lt:#EEF2FF;--accent-dk:#3730A3;
+  --ok:#15803D;--ok-lt:#DCFCE7;--err:#DC2626;--err-lt:#FEE2E2;
+  --r:10px;--rl:14px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.6}
+.hdr{background:var(--surface);border-bottom:1px solid var(--border);padding:0 1.5rem;height:52px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:50}
+.hdr-logo{width:30px;height:30px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.hdr-logo svg{width:16px;height:16px;fill:white}
+.hdr-title{font-size:15px;font-weight:600;letter-spacing:-.3px}
+.hdr-badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:100px;background:var(--accent-lt);color:var(--accent-dk);text-transform:uppercase;letter-spacing:.3px}
+.hdr-secure{font-size:10px;font-weight:700;padding:2px 7px;border-radius:100px;background:#DCFCE7;color:#166534;text-transform:uppercase;letter-spacing:.3px}
+.hdr-user{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--accent-lt);color:var(--accent-dk);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.main{max-width:760px;margin:0 auto;padding:1.5rem 1rem 4rem}
+.steps{display:flex;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:.75rem 1.25rem;margin-bottom:1.25rem;overflow-x:auto}
+.si{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:var(--hint);white-space:nowrap;padding:0 .75rem;border-right:1px solid var(--border)}
+.si:last-child{border-right:none}
+.si.active{color:var(--accent)}
+.si.done{color:var(--ok)}
+.sd{width:20px;height:20px;border-radius:50%;border:1.5px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
+.si.done .sd{background:var(--ok-lt)}
+.si.active .sd{background:var(--accent-lt)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:1.5rem;margin-bottom:1rem}
+.clabel{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--hint);margin-bottom:1rem}
+.dropzone{border:2px dashed var(--border-md);border-radius:var(--r);padding:2.5rem 1.5rem;text-align:center;cursor:pointer;background:var(--surface2);position:relative;transition:all .2s}
+.dropzone:hover,.dropzone.drag{border-color:var(--accent);background:var(--accent-lt)}
+.dropzone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dz-icon{width:44px;height:44px;margin:0 auto .75rem;background:var(--surface);border:1px solid var(--border-md);border-radius:var(--r);display:flex;align-items:center;justify-content:center}
+.dz-icon svg{width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:1.5}
+.dropzone h3{font-size:14px;font-weight:600;margin-bottom:4px}
+.dropzone p{font-size:12px;color:var(--muted)}
+.chip{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:var(--r);background:var(--ok-lt);border:1px solid #86EFAC;font-size:13px;margin-top:.75rem}
+.chip svg{width:18px;height:18px;flex-shrink:0}
+.chip .fn{font-weight:600;color:var(--ok)}
+.chip .fs{color:var(--muted);font-size:11px;margin-left:4px}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:var(--r);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;border:1px solid transparent;transition:all .15s}
+.btn svg{width:15px;height:15px;flex-shrink:0}
+.btn-p{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-p:hover{background:var(--accent-dk)}
+.btn-p:disabled{opacity:.4;cursor:not-allowed}
+.btn-o{background:var(--surface);color:var(--text);border-color:var(--border-md)}
+.btn-o:hover{background:var(--surface2)}
+.brow{display:flex;gap:8px;flex-wrap:wrap;margin-top:1.25rem}
+.li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;color:var(--muted);animation:fi .25s ease}
+.li:last-child{border-bottom:none}
+@keyframes fi{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+.ld{width:7px;height:7px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.ld.p{background:var(--hint)}.ld.r{background:var(--accent);animation:pulse 1s infinite}.ld.d{background:var(--ok)}.ld.e{background:var(--err)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.prog{height:4px;background:var(--surface2);border-radius:2px;margin:.75rem 0;overflow:hidden}
+.progbar{height:100%;background:var(--accent);border-radius:2px;transition:width .4s ease}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media(max-width:520px){.dgrid{grid-template-columns:1fr}}
+.df-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--hint);margin-bottom:3px}
+.df-val{font-size:13px;color:var(--text);line-height:1.5}
+.df-empty{color:var(--hint);font-style:italic}
+.ddiv{grid-column:1/-1;border-top:1px solid var(--border);margin:.25rem 0}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tag{font-size:11px;font-weight:500;padding:2px 9px;border-radius:100px;background:var(--accent-lt);color:var(--accent-dk)}
+.alert{display:flex;gap:9px;padding:10px 13px;border-radius:var(--r);font-size:12px;margin-top:.75rem}
+.alert svg{width:15px;height:15px;flex-shrink:0;margin-top:1px}
+.a-secure{background:#DCFCE7;color:#166534;border:1px solid #86EFAC}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .65s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.rwrap{text-align:center;padding:1rem 0}
+.ric{width:52px;height:52px;background:var(--ok-lt);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto .75rem}
+.ric svg{width:26px;height:26px;stroke:var(--ok);fill:none;stroke-width:2}
+.rwrap h3{font-size:18px;font-weight:700;margin-bottom:6px}
+.rwrap p{font-size:13px;color:var(--muted);margin-bottom:1.5rem}
+#sec-upload{display:block}
+#sec-extracting,#sec-preview,#sec-result{display:none}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-logo"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg></div>
+  <span class="hdr-title">Resume Agent</span>
+  <span class="hdr-badge">Teams App</span>
+  <span class="hdr-secure">Secure</span>
+  <div class="hdr-user">
+    <div class="avatar" id="uAvatar">?</div>
+    <span id="uName">Signing in...</span>
+  </div>
+</div>
+
+<div class="main">
+  <div class="steps">
+    <div class="si active" id="s1"><div class="sd">1</div>Upload</div>
+    <div class="si" id="s2"><div class="sd">2</div>Extract</div>
+    <div class="si" id="s3"><div class="sd">3</div>Review</div>
+    <div class="si" id="s4"><div class="sd">4</div>Save</div>
+  </div>
+
+  <div id="sec-upload">
+    <div class="card">
+      <div class="clabel">Upload Resume</div>
+      <div class="dropzone" id="dz">
+        <input type="file" id="fi" accept=".pdf,.docx,.doc,.txt" onchange="onFile(this)"/>
+        <div class="dz-icon"><svg viewBox="0 0 24 24"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg></div>
+        <h3>Drop your resume here</h3>
+        <p>Supports .docx · .doc · .pdf · .txt — click to browse</p>
+      </div>
+      <div id="fchip" style="display:none"></div>
+      <div class="alert a-secure">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Fully secure — no API keys in this app. Powered by Azure OpenAI GPT-4o within your Microsoft tenant.
+      </div>
+      <div class="brow">
+        <button class="btn btn-p" id="btnEx" disabled onclick="startEx()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          Extract with GPT-4o
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sec-extracting">
+    <div class="card">
+      <div class="clabel">Processing your resume</div>
+      <div class="prog"><div class="progbar" id="pb" style="width:0%"></div></div>
+      <div id="logs"></div>
+    </div>
+  </div>
+
+  <div id="sec-preview">
+    <div class="card">
+      <div class="clabel">Extracted Information — review before saving</div>
+      <div class="dgrid" id="dgrid"></div>
+      <div class="brow">
+        <button class="btn btn-p" id="btnSave" onclick="saveToSP()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13"/><polyline points="7 3 7 8 15 8"/></svg>
+          Save to SharePoint
+        </button>
+        <button class="btn btn-o" onclick="dlDocx()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download .docx
+        </button>
+        <button class="btn btn-o" onclick="reset()">Start over</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sec-result">
+    <div class="card">
+      <div class="rwrap">
+        <div class="ric"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <h3>Resume saved to SharePoint!</h3>
+        <p id="rmsg">Your formatted resume has been saved.</p>
+        <div class="brow" style="justify-content:center">
+          <a class="btn btn-o" id="splink" href="#" target="_blank">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            Open in SharePoint
+          </a>
+          <button class="btn btn-o" onclick="reset()">Process another</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG — ZERO KEYS HERE ─────────────────────────────────
+const C = {
+  clientId: '22acb841-6c19-49a0-8b60-08f23a58128d',
+  tenantId: '426153c5-daea-4afb-85d1-3b1a557eb5a0',
+  appIdUri: 'api://22acb841-6c19-49a0-8b60-08f23a58128d',
+  apiUrl:   '/api/extract',   // calls our own secure API route
+  folder:   'Resumes'
+};
+
+const S = { file:null, text:'', data:null, blob:null, token:null, inTeams:false };
+
+async function boot() {
+  try {
+    await microsoftTeams.app.initialize();
+    S.inTeams = true;
+    const ctx = await microsoftTeams.app.getContext();
+    setUser(ctx?.user?.displayName || ctx?.user?.userPrincipalName || 'Teams User');
+    await getTeamsToken();
+  } catch {
+    S.inTeams = false;
+    setUser('Browser mode');
+    await msalBoot();
+  }
+}
+
+async function getTeamsToken() {
+  try { S.token = await microsoftTeams.authentication.getAuthToken({ resources:[C.appIdUri] }); }
+  catch(e) { console.warn('Teams SSO:', e); await msalBoot(); }
+}
+
+let _msal, _acct;
+async function msalBoot() {
+  try {
+    _msal = new msal.PublicClientApplication({
+      auth:{ clientId:C.clientId, authority:`https://login.microsoftonline.com/${C.tenantId}`, redirectUri:window.location.origin }
+    });
+    await _msal.initialize();
+    const r = await _msal.loginPopup({ scopes:['User.Read','Files.ReadWrite','Sites.ReadWrite.All'] });
+    S.token = r.accessToken; _acct = r.account;
+    setUser(r.account.name || r.account.username);
+  } catch(e) { setUser('Not signed in'); }
+}
+
+async function ensureToken() {
+  if (S.token) return S.token;
+  if (S.inTeams) { await getTeamsToken(); return S.token; }
+  if (_msal && _acct) {
+    try {
+      const r = await _msal.acquireTokenSilent({ scopes:['Files.ReadWrite','Sites.ReadWrite.All'], account:_acct });
+      S.token = r.accessToken;
+    } catch {
+      const r = await _msal.acquireTokenPopup({ scopes:['Files.ReadWrite','Sites.ReadWrite.All'] });
+      S.token = r.accessToken;
+    }
+  }
+  return S.token;
+}
+
+function setUser(n) {
+  document.getElementById('uName').textContent = n;
+  const p = n.split(' ');
+  document.getElementById('uAvatar').textContent = p.length>=2
+    ? (p[0][0]+p[p.length-1][0]).toUpperCase() : n.substring(0,2).toUpperCase();
+}
+
+function onFile(inp) { if(inp.files[0]) setF(inp.files[0]); }
+function setF(f) {
+  S.file = f;
+  const sz = f.size<1048576?(f.size/1024).toFixed(1)+' KB':(f.size/1048576).toFixed(1)+' MB';
+  const c = document.getElementById('fchip');
+  c.style.display='flex'; c.className='chip';
+  c.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span class="fn">${f.name}</span><span class="fs">${sz}</span>`;
+  document.getElementById('btnEx').disabled=false;
+}
+const dz=document.getElementById('dz');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');if(e.dataTransfer.files[0])setF(e.dataTransfer.files[0])});
+
+async function readFile(f) {
+  const ext=f.name.split('.').pop().toLowerCase();
+  if(ext==='txt') return f.text();
+  if(ext==='docx'||ext==='doc'){const b=await f.arrayBuffer();return(await mammoth.extractRawText({arrayBuffer:b})).value;}
+  if(ext==='pdf') return readPdf(f);
+  return f.text();
+}
+async function readPdf(f) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const b=await f.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:b}).promise;
+  let t='';
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const ct=await pg.getTextContent();t+=ct.items.map(s=>s.str).join(' ')+'\n';}
+  return t;
+}
+
+function addLog(msg,st='p'){const c=document.getElementById('logs');const d=document.createElement('div');d.className='li';d.id='l'+Date.now();d.innerHTML=`<div class="ld ${st}"></div><span>${msg}</span>`;c.appendChild(d);return d.id;}
+function updLog(id,msg,st){const e=document.getElementById(id);if(!e)return;e.querySelector('.ld').className='ld '+st;e.querySelector('span').textContent=msg;}
+function setP(n){document.getElementById('pb').style.width=n+'%';}
+function show(id){['sec-upload','sec-extracting','sec-preview','sec-result'].forEach(s=>document.getElementById(s).style.display=s===id?'block':'none');}
+function step(n){[1,2,3,4].forEach(i=>{const e=document.getElementById('s'+i);e.classList.remove('active','done');if(i<n){e.classList.add('done');e.querySelector('.sd').textContent='✓';}else if(i===n){e.classList.add('active');}else{e.querySelector('.sd').textContent=i;}});}
+
+async function startEx() {
+  if(!S.file)return;
+  show('sec-extracting');step(2);
+  document.getElementById('logs').innerHTML='';
+
+  const l1=addLog('Reading file...','r');setP(10);
+  try{S.text=await readFile(S.file);updLog(l1,`File read — ${S.text.length.toLocaleString()} characters`,'d');}
+  catch(e){updLog(l1,'Read failed: '+e.message,'e');return;}
+
+  setP(35);
+  const l2=addLog('Sending to Azure OpenAI via secure API...','r');
+  try{S.data=await callApi(S.text);updLog(l2,'GPT-4o extraction complete','d');}
+  catch(e){updLog(l2,'AI failed: '+e.message,'e');return;}
+
+  setP(65);
+  const l3=addLog('Generating Word document...','r');
+  try{S.blob=await makeDocx(S.data);updLog(l3,'Word document ready','d');}
+  catch(e){updLog(l3,'Docx failed: '+e.message,'e');return;}
+
+  setP(100);
+  setTimeout(()=>{show('sec-preview');step(3);renderGrid(S.data);},400);
+}
+
+// ── CALLS /api/extract — NO KEY IN BROWSER ──────────────────
+async function callApi(text) {
+  const r = await fetch(C.apiUrl, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ resumeText: text })
+  });
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error||'API error '+r.status);}
+  return r.json();
+}
+
+function renderGrid(d) {
+  const g=document.getElementById('dgrid');
+  const v=x=>x&&String(x).trim()?String(x):null;
+  const rows=[
+    ['Full name',v(d.name)],['Email',v(d.email)],
+    ['Phone',v(d.phone)],['Location',v(d.location)],
+    ['LinkedIn',v(d.linkedin)],null,
+    ['Summary',v(d.summary)],null,
+    ['Skills',d.skills?.length?'TAGS:'+d.skills.join(','):null],
+    ['Certifications',d.certifications?.length?d.certifications.join(' · '):null],
+    ['Languages',d.languages?.length?d.languages.join(' · '):null],null,
+    ['Experience',d.experience?.length?d.experience.map(e=>`${e.title} @ ${e.company} (${e.duration})`).join('\n'):null],
+    ['Education',d.education?.length?d.education.map(e=>`${e.degree} — ${e.institution} ${e.year}`).join('\n'):null],
+  ];
+  g.innerHTML='';
+  rows.forEach(r=>{
+    if(!r){g.innerHTML+='<div class="ddiv"></div>';return;}
+    const[lbl,val]=r;
+    if(val&&val.startsWith('TAGS:')){
+      const tags=val.replace('TAGS:','').split(',').filter(Boolean);
+      g.innerHTML+=`<div style="grid-column:1/-1"><div class="df-label">${lbl}</div><div class="tags">${tags.map(t=>`<span class="tag">${t.trim()}</span>`).join('')}</div></div>`;
+    }else{
+      g.innerHTML+=`<div><div class="df-label">${lbl}</div><div class="df-val ${val?'':'df-empty'}" style="white-space:pre-line">${val||'Not found'}</div></div>`;
+    }
+  });
+}
+
+async function makeDocx(d) {
+  const{Document,Packer,Paragraph,TextRun,AlignmentType,BorderStyle,LevelFormat}=docx;
+  const ac='2B5CE6',dk='374151';
+  const H=t=>new Paragraph({children:[new TextRun({text:t,bold:true,size:26,color:ac,font:'Calibri'})],border:{bottom:{style:BorderStyle.SINGLE,size:6,color:ac}},spacing:{before:240,after:80}});
+  const SH=(t,r='')=>new Paragraph({children:[new TextRun({text:t,bold:true,size:22,color:dk,font:'Calibri'}),...(r?[new TextRun({text:'  '+r,size:20,color:'6B7280',font:'Calibri'})]:[])],spacing:{before:120,after:40}});
+  const BL=t=>new Paragraph({numbering:{reference:'bul',level:0},children:[new TextRun({text:t,size:20,font:'Calibri'})],spacing:{before:20,after:20}});
+  const BD=t=>new Paragraph({children:[new TextRun({text:t,size:20,font:'Calibri'})],spacing:{before:40,after:40}});
+  const ch=[];
+  ch.push(new Paragraph({children:[new TextRun({text:d.name||'Resume',bold:true,size:36,color:ac,font:'Calibri'})],alignment:AlignmentType.CENTER,spacing:{before:0,after:60}}));
+  const ct=[d.email,d.phone,d.location,d.linkedin].filter(Boolean).join('  |  ');
+  if(ct)ch.push(new Paragraph({children:[new TextRun({text:ct,size:18,color:'6B7280',font:'Calibri'})],alignment:AlignmentType.CENTER,spacing:{before:0,after:200}}));
+  if(d.summary){ch.push(H('Professional Summary'));ch.push(BD(d.summary));}
+  if(d.skills?.length){ch.push(H('Skills'));for(let i=0;i<d.skills.length;i+=5)ch.push(BD(d.skills.slice(i,i+5).join('  ·  ')));}
+  if(d.experience?.length){ch.push(H('Work Experience'));d.experience.forEach(e=>{ch.push(SH(e.title||'Role',e.duration||''));if(e.company)ch.push(new Paragraph({children:[new TextRun({text:e.company,size:20,italics:true,color:'4B5563',font:'Calibri'})],spacing:{before:0,after:60}}));(e.bullets||[]).forEach(b=>ch.push(BL(b)));});}
+  if(d.education?.length){ch.push(H('Education'));d.education.forEach(e=>{ch.push(SH(e.degree||'Degree',e.year||''));if(e.institution)ch.push(BD(e.institution));});}
+  if(d.certifications?.length){ch.push(H('Certifications'));d.certifications.forEach(c=>ch.push(BL(c)));}
+  if(d.languages?.length){ch.push(H('Languages'));ch.push(BD(d.languages.join('  ·  ')));}
+  const doc2=new Document({
+    numbering:{config:[{reference:'bul',levels:[{level:0,format:LevelFormat.BULLET,text:'•',alignment:AlignmentType.LEFT,style:{paragraph:{indent:{left:720,hanging:360}}}}]}]},
+    sections:[{properties:{page:{size:{width:12240,height:15840},margin:{top:1080,right:1080,bottom:1080,left:1080}}},children:ch}]
+  });
+  return new Blob([await Packer.toBuffer(doc2)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+
+function dlDocx(){
+  if(!S.blob)return;
+  const nm=(S.data?.name||'resume').replace(/\s+/g,'_');
+  const u=URL.createObjectURL(S.blob);
+  const a=document.createElement('a');a.href=u;a.download=nm+'_resume.docx';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(u),5000);
+}
+
+async function saveToSP(){
+  const token=await ensureToken();
+  if(!token){alert('Not signed in. Please refresh and allow the sign-in popup.\n\nOr use the Download button.');return;}
+  const btn=document.getElementById('btnSave');
+  btn.innerHTML='<span class="spin"></span> Saving...';btn.disabled=true;
+  try{
+    const nm=(S.data?.name||'resume').replace(/\s+/g,'_')+'_resume.docx';
+    const buf=await S.blob.arrayBuffer();
+    const res=await fetch(`https://graph.microsoft.com/v1.0/me/drive/root:/${C.folder}/${nm}:/content`,{
+      method:'PUT',
+      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/vnd.openxmlformats-officedocument.wordprocessingml.document'},
+      body:buf
+    });
+    if(!res.ok){const e=await res.json();throw new Error(e.error?.message||'Upload failed '+res.status);}
+    const fd=await res.json();
+    document.getElementById('rmsg').textContent=`${nm} saved to OneDrive / ${C.folder}`;
+    document.getElementById('splink').href=fd.webUrl||'#';
+    show('sec-result');step(4);
+  }catch(e){
+    btn.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/></svg> Save to SharePoint`;
+    btn.disabled=false;
+    alert('Save failed: '+e.message+'\n\nUse the Download button as fallback.');
+  }
+}
+
+function reset(){
+  Object.assign(S,{file:null,text:'',data:null,blob:null});
+  document.getElementById('fchip').style.display='none';
+  document.getElementById('fi').value='';
+  document.getElementById('btnEx').disabled=true;
+  document.getElementById('logs').innerHTML='';
+  document.getElementById('pb').style.width='0%';
+  show('sec-upload');step(1);
+}
+
+boot();
+</script>
+</body>
+</html>
